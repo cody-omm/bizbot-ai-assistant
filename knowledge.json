@@ -1,0 +1,12 @@
+{
+  "company": "BizBot Academy",
+  "about": "BizBot Academy offers practical, job-oriented courses in AI, Python and automation, plus business automation services for small companies. Based in Pune, with online and offline batches.",
+  "contact": "hello@bizbot.example",
+  "courses": [
+    {"name": "Python Programming", "duration": "8 weeks", "fee": "INR 6,000", "description": "Python basics, OOP, file handling and small projects. No prior coding experience needed."},
+    {"name": "AI & LLM Development", "duration": "10 weeks", "fee": "INR 12,000", "description": "Prompt engineering, calling LLM APIs, building chatbots and simple RAG apps."},
+    {"name": "Automation with n8n", "duration": "4 weeks", "fee": "INR 5,000", "description": "Build no-code and low-code workflows that connect apps, email and databases."},
+    {"name": "Full-Stack Web Development", "duration": "12 weeks", "fee": "INR 15,000", "description": "HTML, CSS, JavaScript, Flask and databases, ending with a deployed project."},
+    {"name": "Business Automation Consulting", "duration": "Custom", "fee": "On request", "description": "We analyse your processes and build automations for lead management, reporting and support."}
+  ]
+}

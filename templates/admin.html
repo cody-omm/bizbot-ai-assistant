@@ -1,0 +1,183 @@
+{% extends "base.html" %}
+{% block title %}Admin Dashboard{% endblock %}
+
+{% macro sort_link(label, col, search, status, sort, direction) %}
+  {% set next_dir = 'desc' if (sort == col and direction == 'asc') else 'asc' %}
+  <a class="text-decoration-none text-dark"
+     href="{{ url_for('admin', search=search, status=status, sort=col, dir=next_dir) }}">
+    {{ label }}{% if sort == col %} {{ '▲' if direction == 'asc' else '▼' }}{% endif %}
+  </a>
+{% endmacro %}
+
+{% block content %}
+{% set badge = {'New': 'primary', 'Contacted': 'warning text-dark', 'Converted': 'success', 'Closed': 'secondary'} %}
+<div style="width: 95vw; position: relative; left: 50%; margin-left: -47.5vw;">
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h3 class="mb-0">Admin Dashboard</h3>
+  <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('admin_logout') }}">Log out</a>
+</div>
+
+<!-- Stat cards -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-2">
+    <div class="card text-center shadow-sm"><div class="card-body">
+      <div class="text-muted small">Total leads</div>
+      <div class="fs-2 fw-bold">{{ stats.total }}</div>
+    </div></div>
+  </div>
+  {% for s in statuses %}
+  <div class="col-6 col-md-2">
+    <div class="card text-center shadow-sm"><div class="card-body">
+      <div class="text-muted small"><span class="badge bg-{{ badge[s] }}">{{ s }}</span></div>
+      <div class="fs-2 fw-bold">{{ stats.by_status.get(s, 0) }}</div>
+    </div></div>
+  </div>
+  {% endfor %}
+</div>
+
+<!-- Course interest -->
+<div class="card shadow-sm mb-4">
+  <div class="card-header fw-bold">Course interest</div>
+  <div class="card-body">
+    {% for course, count in stats.by_course.items() %}
+      {% set pct = (count / max_course * 100)|round|int %}
+      <div class="d-flex justify-content-between small"><span>{{ course }}</span><span>{{ count }}</span></div>
+      <div class="progress mb-2" style="height: 14px;">
+        <div class="progress-bar" style="width: {{ pct }}%;"></div>
+      </div>
+    {% else %}
+      <p class="text-muted mb-0">No leads yet.</p>
+    {% endfor %}
+  </div>
+</div>
+<!-- Leads per day -->
+<div class="card shadow-sm mb-4">
+  <div class="card-header fw-bold">Leads per day (last 14 days)</div>
+  <div class="card-body">
+    <div style="height: 220px;"><canvas id="leadsChart"></canvas></div>
+  </div>
+</div>
+<!-- Search, filter, export -->
+<form class="row g-2 mb-3" method="get" action="{{ url_for('admin') }}">
+  <div class="col-md-5">
+    <input class="form-control" type="text" name="search" value="{{ search }}"
+           placeholder="Search name, email, phone, course or lead ID">
+  </div>
+  <div class="col-md-2">
+    <select class="form-select" name="status">
+      <option value="">All statuses</option>
+      {% for s in statuses %}
+        <option value="{{ s }}" {% if s == status %}selected{% endif %}>{{ s }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="col-md-5 d-flex gap-2">
+    <button class="btn btn-primary" type="submit">Apply</button>
+    <a class="btn btn-outline-secondary" href="{{ url_for('admin') }}">Reset</a>
+    <a class="btn btn-success ms-auto" href="{{ url_for('admin_export', search=search, status=status) }}">Export CSV</a>
+  </div>
+</form>
+
+<!-- Leads table -->
+<div class="card shadow-sm mb-4">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>{{ sort_link('Lead ID', 'lead_id', search, status, sort, direction) }}</th>
+          <th>{{ sort_link('Name', 'full_name', search, status, sort, direction) }}</th>
+          <th>Email</th>
+          <th>Phone</th>
+          <th>{{ sort_link('Course', 'course', search, status, sort, direction) }}</th>
+          <th>Message</th>
+          <th>{{ sort_link('Date', 'created_at', search, status, sort, direction) }}</th>
+          <th>{{ sort_link('Status', 'status', search, status, sort, direction) }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for l in leads %}
+        <tr>
+          <td><code>{{ l.lead_id }}</code></td>
+          <td>{{ l.full_name }}</td>
+          <td>{{ l.email }}</td>
+          <td>{{ l.phone }}</td>
+          <td>{{ l.course }}</td>
+          <td class="small">{{ l.message }}</td>
+          <td class="small">{{ l.created_at[:16]|replace('T', ' ') }}</td>
+          <td style="min-width: 150px;">
+            <span class="badge bg-{{ badge.get(l.status, 'secondary') }} mb-1">{{ l.status }}</span>
+            <form method="post" action="{{ url_for('admin_update_status', lead_id=l.lead_id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="search" value="{{ search }}">
+              <input type="hidden" name="filter_status" value="{{ status }}">
+              <input type="hidden" name="sort" value="{{ sort }}">
+              <input type="hidden" name="dir" value="{{ direction }}">
+              <input type="hidden" name="page" value="{{ page }}">
+              <select class="form-select form-select-sm" name="status" onchange="this.form.submit()">
+                {% for s in statuses %}
+                  <option value="{{ s }}" {% if s == l.status %}selected{% endif %}>{{ s }}</option>
+                {% endfor %}
+              </select>
+            </form>
+                        <form method="post" action="{{ url_for('admin_resend', lead_id=l.lead_id) }}"
+                  class="mt-1" onsubmit="return confirm('Re-send the emails for this lead?');">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="btn btn-outline-secondary btn-sm w-100" type="submit">Resend emails</button>
+            </form>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8" class="text-center text-muted py-4">No leads match.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card-footer d-flex justify-content-between align-items-center">
+    <span class="small text-muted">Showing {{ show_from }}-{{ show_to }} of {{ total }}</span>
+    {% if pages > 1 %}
+    <nav>
+      <ul class="pagination pagination-sm mb-0">
+        <li class="page-item {% if page <= 1 %}disabled{% endif %}">
+          <a class="page-link" href="{{ url_for('admin', page=page-1, search=search, status=status, sort=sort, dir=direction) }}">Previous</a>
+        </li>
+        {% for p in range(1, pages + 1) %}
+        <li class="page-item {% if p == page %}active{% endif %}">
+          <a class="page-link" href="{{ url_for('admin', page=p, search=search, status=status, sort=sort, dir=direction) }}">{{ p }}</a>
+        </li>
+        {% endfor %}
+        <li class="page-item {% if page >= pages %}disabled{% endif %}">
+          <a class="page-link" href="{{ url_for('admin', page=page+1, search=search, status=status, sort=sort, dir=direction) }}">Next</a>
+        </li>
+      </ul>
+    </nav>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Automation log -->
+<div class="card shadow-sm">
+  <div class="card-header fw-bold">Recent automation activity</div>
+  <div class="table-responsive">
+    <table class="table table-sm mb-0">
+      <thead class="table-light"><tr><th>Time</th><th>Lead</th><th>Action</th><th>Status</th><th>Detail</th></tr></thead>
+      <tbody>
+        {% for g in logs %}
+        <tr>
+          <td class="small">{{ g.created_at|replace('T', ' ') }}</td>
+          <td><code>{{ g.lead_id }}</code></td>
+          <td>{{ g.action }}</td>
+          <td><span class="badge {{ 'bg-success' if g.status == 'success' else 'bg-danger' }}">{{ g.status }}</span></td>
+          <td class="small">{{ g.detail }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" class="text-center text-muted py-3">No activity yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+</div>
+{% endblock %}
